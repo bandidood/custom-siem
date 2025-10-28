@@ -1,0 +1,10 @@
+Dec 10 10:23:45 webserver sshd[12345]: Failed password for admin from 192.168.1.100 port 22 ssh2
+Dec 10 10:24:12 webserver sshd[12345]: Accepted publickey for user from 192.168.1.50 port 22 ssh2
+Dec 10 10:25:34 webserver nginx: 192.168.1.75 - - [10/Dec/2023:10:25:34 +0000] "GET /api/users HTTP/1.1" 200 1234
+Dec 10 10:26:01 webserver nginx: 192.168.1.75 - - [10/Dec/2023:10:26:01 +0000] "POST /api/login HTTP/1.1" 401 89
+Dec 10 10:26:45 dbserver postgres[5678]: ERROR: could not connect to database
+Dec 10 10:27:12 webserver nginx: 10.0.0.50 - - [10/Dec/2023:10:27:12 +0000] "GET /admin/config HTTP/1.1" 403 156
+Dec 10 10:28:33 firewall kernel: DROP IN=eth0 OUT= MAC=00:11:22:33:44:55 SRC=203.0.113.45 DST=192.168.1.1
+Dec 10 10:29:15 webserver apache: 192.168.1.100 - - [10/Dec/2023:10:29:15 +0000] "GET /../../../etc/passwd HTTP/1.1" 400 234
+Dec 10 10:30:01 mailserver postfix[9876]: NOQUEUE: reject: 550 5.7.1 Relaying denied
+Dec 10 10:31:22 webserver nginx: 192.168.1.75 - - [10/Dec/2023:10:31:22 +0000] "GET /dashboard HTTP/1.1" 200 5678
