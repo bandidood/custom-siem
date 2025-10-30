@@ -43,6 +43,26 @@ class Settings(BaseSettings):
     worker_processes: int = Field(default=4, alias="WORKER_PROCESSES")
     max_connections: int = Field(default=100, alias="MAX_CONNECTIONS")
     
+    # Alert Notifications
+    smtp_host: Optional[str] = Field(default=None, alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, alias="SMTP_PORT")
+    smtp_tls: bool = Field(default=True, alias="SMTP_TLS")
+    smtp_user: Optional[str] = Field(default=None, alias="SMTP_USER")
+    smtp_password: Optional[str] = Field(default=None, alias="SMTP_PASSWORD")
+    smtp_from: Optional[str] = Field(default=None, alias="SMTP_FROM")
+    smtp_to: Optional[str] = Field(default=None, alias="SMTP_TO")
+    
+    slack_webhook_url: Optional[str] = Field(default=None, alias="SLACK_WEBHOOK_URL")
+    discord_webhook_url: Optional[str] = Field(default=None, alias="DISCORD_WEBHOOK_URL")
+    webhook_url: Optional[str] = Field(default=None, alias="WEBHOOK_URL")
+    
+    # Redis Cache
+    redis_host: str = Field(default="localhost", alias="REDIS_HOST")
+    redis_port: int = Field(default=6379, alias="REDIS_PORT")
+    redis_password: Optional[str] = Field(default=None, alias="REDIS_PASSWORD")
+    redis_db: int = Field(default=0, alias="REDIS_DB")
+    redis_ttl: int = Field(default=3600, alias="REDIS_TTL")
+    
     class Config:
         """Pydantic configuration."""
         env_file = ".env"
