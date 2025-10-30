@@ -10,6 +10,12 @@ from src.config import settings
 from src.ingestion.elasticsearch_client import ElasticsearchClient
 from src.ingestion.log_parser import LogParser
 from src.ml_models.anomaly_detector import AnomalyDetector
+from src.correlation import (
+    CorrelationEngine,
+    CorrelationEvent,
+    CorrelationRule,
+    get_default_rules,
+)
 
 
 # Pydantic models
@@ -53,6 +59,7 @@ app.add_middleware(
 es_client = ElasticsearchClient()
 log_parser = LogParser()
 anomaly_detector = AnomalyDetector()
+correlation_engine = CorrelationEngine()
 
 
 @app.on_event("startup")
@@ -60,6 +67,13 @@ async def startup_event() -> None:
     """Initialize services on startup."""
     logger.info("Starting SIEM application...")
     await es_client.create_indices()
+    
+    # Load default correlation rules
+    default_rules = get_default_rules()
+    for rule in default_rules:
+        correlation_engine.add_rule(rule)
+    logger.info(f"Loaded {len(default_rules)} correlation rules")
+    
     logger.info("SIEM application started successfully")
 
 
@@ -132,7 +146,39 @@ async def ingest_log(log: LogEntry) -> dict:
             }
             await es_client.index_alert(alert_data)
         
-        return {"status": "success", "message": "Log ingested successfully"}
+        # Check correlation rules
+        correlation_event = CorrelationEvent(
+            timestamp=datetime.fromisoformat(parsed_log["timestamp"]),
+            source=parsed_log.get("source", "unknown"),
+            severity=parsed_log.get("severity", "info"),
+            message=parsed_log["message"],
+            ip_address=parsed_log.get("ip_address"),
+            user=parsed_log.get("user"),
+            host=parsed_log.get("host"),
+            raw_data=parsed_log,
+        )
+        
+        correlation_alerts = correlation_engine.process_event(correlation_event)
+        for corr_alert in correlation_alerts:
+            alert_data = {
+                "timestamp": corr_alert.triggered_at.isoformat(),
+                "alert_type": "correlation",
+                "severity": corr_alert.severity.value,
+                "description": f"{corr_alert.rule_name}: {corr_alert.description}",
+                "rule_id": corr_alert.rule_id,
+                "event_count": corr_alert.event_count,
+                "confidence": corr_alert.confidence,
+                "status": corr_alert.status,
+                "tags": corr_alert.tags,
+                "mitre_attack": corr_alert.mitre_attack,
+            }
+            await es_client.index_alert(alert_data)
+        
+        return {
+            "status": "success",
+            "message": "Log ingested successfully",
+            "correlation_alerts": len(correlation_alerts),
+        }
     
     except Exception as e:
         logger.error(f"Error ingesting log: {e}")
@@ -306,13 +352,123 @@ async def get_stats() -> dict:
         )
         
         recent_alerts = await es_client.get_recent_alerts(limit=1000)
+        correlation_stats = correlation_engine.get_statistics()
         
         return {
             "logs_last_24h": len(recent_logs),
             "alerts_total": len(recent_alerts),
+            "correlation_engine": correlation_stats,
             "timestamp": datetime.utcnow().isoformat()
         }
     
     except Exception as e:
         logger.error(f"Error getting stats: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/correlation/rules")
+async def list_correlation_rules(enabled_only: bool = False) -> dict:
+    """
+    List all correlation rules.
+    
+    Args:
+        enabled_only: If True, only return enabled rules
+        
+    Returns:
+        List of correlation rules
+    """
+    try:
+        rules = correlation_engine.list_rules(enabled_only=enabled_only)
+        return {
+            "total": len(rules),
+            "rules": [rule.dict() for rule in rules]
+        }
+    except Exception as e:
+        logger.error(f"Error listing correlation rules: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/correlation/rules/{rule_id}")
+async def get_correlation_rule(rule_id: str) -> dict:
+    """
+    Get a specific correlation rule.
+    
+    Args:
+        rule_id: Rule identifier
+        
+    Returns:
+        Correlation rule details
+    """
+    try:
+        rule = correlation_engine.get_rule(rule_id)
+        if not rule:
+            raise HTTPException(status_code=404, detail=f"Rule {rule_id} not found")
+        return rule.dict()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting correlation rule: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/correlation/rules")
+async def create_correlation_rule(rule: CorrelationRule) -> dict:
+    """
+    Create or update a correlation rule.
+    
+    Args:
+        rule: Correlation rule to create/update
+        
+    Returns:
+        Confirmation message
+    """
+    try:
+        correlation_engine.add_rule(rule)
+        return {
+            "status": "success",
+            "message": f"Rule {rule.rule_id} created/updated successfully"
+        }
+    except Exception as e:
+        logger.error(f"Error creating correlation rule: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/api/correlation/rules/{rule_id}")
+async def delete_correlation_rule(rule_id: str) -> dict:
+    """
+    Delete a correlation rule.
+    
+    Args:
+        rule_id: Rule identifier to delete
+        
+    Returns:
+        Confirmation message
+    """
+    try:
+        success = correlation_engine.remove_rule(rule_id)
+        if not success:
+            raise HTTPException(status_code=404, detail=f"Rule {rule_id} not found")
+        return {
+            "status": "success",
+            "message": f"Rule {rule_id} deleted successfully"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting correlation rule: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/correlation/stats")
+async def get_correlation_stats() -> dict:
+    """
+    Get correlation engine statistics.
+    
+    Returns:
+        Correlation engine statistics
+    """
+    try:
+        return correlation_engine.get_statistics()
+    except Exception as e:
+        logger.error(f"Error getting correlation stats: {e}")
         raise HTTPException(status_code=500, detail=str(e))

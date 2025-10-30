@@ -62,5 +62,6 @@ data/elasticsearch/
 *.env.local
 
 # Project specific
+Warp.md
 .mypy_cache/
 .ruff_cache/
