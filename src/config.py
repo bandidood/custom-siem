@@ -28,8 +28,11 @@ class Settings(BaseSettings):
     
     # Security Configuration
     secret_key: str = Field(default="change-me-in-production", alias="SECRET_KEY")
+    jwt_secret_key: str = Field(default="change-me-in-production-jwt", alias="JWT_SECRET_KEY")
     jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
     jwt_expiration: int = Field(default=3600, alias="JWT_EXPIRATION")
+    jwt_expiration_minutes: int = Field(default=60, alias="JWT_EXPIRATION_MINUTES")
+    default_admin_password: str = Field(default="admin123", alias="DEFAULT_ADMIN_PASSWORD")
     
     # Alert Configuration
     alert_retention_days: int = Field(default=90, alias="ALERT_RETENTION_DAYS")
@@ -54,7 +57,8 @@ class Settings(BaseSettings):
     
     slack_webhook_url: Optional[str] = Field(default=None, alias="SLACK_WEBHOOK_URL")
     discord_webhook_url: Optional[str] = Field(default=None, alias="DISCORD_WEBHOOK_URL")
-    webhook_url: Optional[str] = Field(default=None, alias="WEBHOOK_URL")
+    custom_webhook_url: Optional[str] = Field(default=None, alias="CUSTOM_WEBHOOK_URL")
+    webhook_url: Optional[str] = Field(default=None, alias="WEBHOOK_URL")  # Legacy alias
     
     # Redis Cache
     redis_host: str = Field(default="localhost", alias="REDIS_HOST")
